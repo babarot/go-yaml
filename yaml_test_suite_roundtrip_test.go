@@ -9,9 +9,9 @@ import (
 	"io"
 	"testing"
 
-	"github.com/goccy/go-yaml"
-	"github.com/goccy/go-yaml/parser"
-	"github.com/goccy/go-yaml/testdata/yaml-test-suite"
+	"github.com/babarot/go-yaml/v2"
+	"github.com/babarot/go-yaml/v2/parser"
+	"github.com/babarot/go-yaml/v2/testdata/yaml-test-suite"
 )
 
 // The yaml-test-suite inputs that do not round-trip today, in each parse mode.

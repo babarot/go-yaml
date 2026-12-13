@@ -1,4 +1,4 @@
-module github.com/goccy/go-yaml
+module github.com/babarot/go-yaml/v2
 
 go 1.21.0
 

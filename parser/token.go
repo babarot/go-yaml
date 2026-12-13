@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/goccy/go-yaml/internal/errors"
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/internal/errors"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 type TokenGroupType int

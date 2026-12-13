@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 // context context at parsing
