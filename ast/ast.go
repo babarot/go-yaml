@@ -220,7 +220,34 @@ type BaseNode struct {
 }
 
 func addCommentString(base string, node *CommentGroupNode) string {
-	return fmt.Sprintf("%s %s", base, node.String())
+	return base + commentSpace(node) + node.String()
+}
+
+// commentSpace returns the white space that separated a line comment from
+// what precedes it in the source, or a single space when that is unknown:
+// for a comment that was not parsed, or one that was not on the line of
+// what precedes it. The lexer puts that white space either at the end of
+// the origin of the preceding token or at the start of the comment's.
+func commentSpace(node *CommentGroupNode) string {
+	if node == nil || len(node.Comments) == 0 || node.Comments[0].Token == nil {
+		return " "
+	}
+	tk := node.Comments[0].Token
+	if tk.Position == nil {
+		return " "
+	}
+	lead := tk.Origin[:len(tk.Origin)-len(strings.TrimLeft(tk.Origin, " \t"))]
+	if strings.HasPrefix(tk.Origin[len(lead):], "\n") {
+		return " "
+	}
+	var trail string
+	if prev := tk.Prev; prev != nil && prev.Position != nil && prev.Position.Line == tk.Position.Line {
+		trail = prev.Origin[len(strings.TrimRight(prev.Origin, " \t")):]
+	}
+	if ws := trail + lead; ws != "" {
+		return ws
+	}
+	return " "
 }
 
 func (n *BaseNode) readLen() int {
@@ -986,7 +1013,7 @@ func (n *LiteralNode) String() string {
 		lit = strings.TrimSuffix(strings.TrimRight(origin, " \t"), "\n")
 	}
 	if n.Comment != nil {
-		return fmt.Sprintf("%s %s\n%s", n.Start.Value, n.Comment.String(), lit)
+		return fmt.Sprintf("%s%s%s\n%s", n.Start.Value, commentSpace(n.Comment), n.Comment.String(), lit)
 	}
 	return fmt.Sprintf("%s\n%s", n.Start.Value, lit)
 }
@@ -1529,9 +1556,10 @@ func (n *MappingValueNode) toString() string {
 		}
 		if keyComment != nil {
 			return fmt.Sprintf(
-				"%s%s: %s\n%s",
+				"%s%s:%s%s\n%s",
 				space,
 				n.Key.stringWithoutComment(),
+				commentSpace(keyComment),
 				keyComment.String(),
 				valueStr,
 			)
@@ -1551,9 +1579,10 @@ func (n *MappingValueNode) toString() string {
 
 	if keyComment != nil {
 		return fmt.Sprintf(
-			"%s%s: %s\n%s",
+			"%s%s:%s%s\n%s",
 			space,
 			n.Key.stringWithoutComment(),
+			commentSpace(keyComment),
 			keyComment.String(),
 			n.Value.String(),
 		)

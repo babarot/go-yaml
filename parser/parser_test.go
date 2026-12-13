@@ -1780,11 +1780,11 @@ a:  #commentB
 `,
 			expected: `
 # commentA
-a: #commentB
+a:  #commentB
   # commentC
-  b: c # commentD
+  b: c  # commentD
   # commentE
-  d: e # commentF
+  d: e  # commentF
 # commentG
 `,
 		},
@@ -1803,13 +1803,13 @@ a: #commentB
 `,
 			expected: `
 # commentA
-- a # commentB
+- a  # commentB
 # commentC
-- b: # commentD
+- b:   # commentD
   # commentE
-  - d # commentF
+  - d  # commentF
   # commentG
-  - e # commentG
+  - e  # commentG
 # commentH
 `,
 		},
@@ -1827,6 +1827,37 @@ a: #commentB
 			}
 			if expected != got {
 				t.Fatalf("expected:%s\ngot:%s", expected, got)
+			}
+		})
+	}
+}
+
+func TestLineCommentSpacing(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{"after a plain scalar", "a: 1   # c\n"},
+		{"after a tab", "a: 1\t# c\n"},
+		{"without a space after the hash", "a: 1 #c\n"},
+		{"after a quoted scalar", "a: \"x\"   # c\n"},
+		{"after a sequence entry", "a:\n  - x     # c\n  - yyy   # d\n"},
+		{"after a key", "a:     # c\n  b: 1\n"},
+		{"after a block scalar header", "a: |   # c\n  x\n"},
+		{"after a flow mapping", "a: {b: 1}  # c\n"},
+		{"after a flow sequence", "a: [1, 2]   # c\n"},
+		{"after null", "a: null   # c\n"},
+		{"after an anchor and an alias", "a: &x 1   # c\nb: *x   # d\n"},
+		{"after a tag", "a: !!str 1   # c\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := f.String(); got != test.src {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.src, got)
 			}
 		})
 	}
