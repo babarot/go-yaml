@@ -323,7 +323,7 @@ func checkLineBreak(t *token.Token) bool {
 			//  bar: null # comment
 			//
 			//  baz: 1
-			if prev.Type == token.NullType || prev.Type == token.ImplicitNullType {
+			if prev.Type == token.NullType {
 				return strings.Count(prev.Origin, lbc) > 0
 			}
 			if lineDiff-adjustment > 0 {

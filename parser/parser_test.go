@@ -1139,6 +1139,32 @@ func TestBlankLinesAtDocumentEnd(t *testing.T) {
 	}
 }
 
+func TestBlankLineAfterImplicitNull(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{"before a key", "a:\n\nb: 1\n"},
+		{"before a key at a lower level", "a:\n  b:\n\nc: 1\n"},
+		{"before a comment", "a:\n  b:\n\n  # c\n  d: 1\n"},
+		{"around a comment", "a:\n\n# c\n\nb: 1\n"},
+		{"after a key comment", "a: # c\n\nb: 1\n"},
+		{"between keys without values", "a:\nb:\n\nc:\n"},
+		{"no blank line before a comment", "a:\n  b:\n  # c\n  d: 1\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := f.String(); got != test.src {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.src, got)
+			}
+		})
+	}
+}
+
 func TestKeepChompingBlockScalarRoundTrip(t *testing.T) {
 	tests := []struct {
 		name string
