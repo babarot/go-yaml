@@ -855,6 +855,11 @@ func (s *Scanner) scanMultiLine(ctx *Context, c rune) error {
 func (s *Scanner) scanNewLine(ctx *Context, c rune) {
 	if len(ctx.buf) > 0 && s.savedPos == nil {
 		bufLen := len(ctx.bufferedSrc())
+		if !ctx.isMultiLine() {
+			// The buffer runs from the first character of the value to the end
+			// of the line, white space after the value included.
+			bufLen = len([]rune(strings.TrimLeft(string(ctx.buf), " \t")))
+		}
 		s.savedPos = s.pos()
 		s.savedPos.Column -= bufLen
 		s.savedPos.Offset -= bufLen

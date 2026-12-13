@@ -2845,6 +2845,32 @@ func TestSingleLineToken_ValueLineColumnPosition(t *testing.T) {
 				6: "b",
 			},
 		},
+		{
+			name: "plain scalar followed by spaces",
+			src:  "a: mit   \n",
+			expect: map[int]string{
+				1: "a",
+				2: ":",
+				4: "mit",
+			},
+		},
+		{
+			name: "sequence entry followed by spaces",
+			src:  "- mit  \n",
+			expect: map[int]string{
+				1: "-",
+				3: "mit",
+			},
+		},
+		{
+			name: "multibyte plain scalar followed by spaces",
+			src:  "a: ♥ x  \n",
+			expect: map[int]string{
+				1: "a",
+				2: ":",
+				4: "♥ x",
+			},
+		},
 	}
 
 	for _, tc := range tests {
