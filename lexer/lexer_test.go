@@ -2871,6 +2871,37 @@ func TestSingleLineToken_ValueLineColumnPosition(t *testing.T) {
 				4: "♥ x",
 			},
 		},
+		{
+			name: "value after a tag",
+			src:  "a: !!str mit\n",
+			expect: map[int]string{
+				1:  "a",
+				2:  ":",
+				4:  "!!str",
+				10: "mit",
+			},
+		},
+		{
+			name: "anchor after a tag",
+			src:  "a: !!str &x mit\n",
+			expect: map[int]string{
+				1:  "a",
+				2:  ":",
+				4:  "!!str",
+				10: "&",
+				11: "x",
+				13: "mit",
+			},
+		},
+		{
+			name: "sequence entry with a tag",
+			src:  "- !!str mit\n",
+			expect: map[int]string{
+				1: "-",
+				3: "!!str",
+				9: "mit",
+			},
+		},
 	}
 
 	for _, tc := range tests {

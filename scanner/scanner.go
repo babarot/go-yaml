@@ -691,8 +691,9 @@ func (s *Scanner) scanTag(ctx *Context) (bool, error) {
 		return false, nil
 	}
 
+	pos := s.pos()
 	ctx.addOriginBuf('!')
-	s.progress(ctx, 1) // skip '!' character
+	s.progressColumn(ctx, 1) // skip '!' character
 
 	var progress int
 	for idx, c := range ctx.src[ctx.idx:] {
@@ -701,14 +702,14 @@ func (s *Scanner) scanTag(ctx *Context) (bool, error) {
 		case ' ':
 			ctx.addOriginBuf(c)
 			value := ctx.source(ctx.idx-1, ctx.idx+idx)
-			ctx.addToken(token.Tag(value, string(ctx.obuf), s.pos()))
+			ctx.addToken(token.Tag(value, string(ctx.obuf), pos))
 			s.progressColumn(ctx, len([]rune(value)))
 			ctx.clear()
 			return true, nil
 		case ',':
 			if s.startedFlowSequenceNum > 0 || s.startedFlowMapNum > 0 {
 				value := ctx.source(ctx.idx-1, ctx.idx+idx)
-				ctx.addToken(token.Tag(value, string(ctx.obuf), s.pos()))
+				ctx.addToken(token.Tag(value, string(ctx.obuf), pos))
 				s.progressColumn(ctx, len([]rune(value))-1) // progress column before collect-entry for scanning it at scanFlowEntry function.
 				ctx.clear()
 				return true, nil
@@ -718,7 +719,7 @@ func (s *Scanner) scanTag(ctx *Context) (bool, error) {
 		case '\n', '\r':
 			ctx.addOriginBuf(c)
 			value := ctx.source(ctx.idx-1, ctx.idx+idx)
-			ctx.addToken(token.Tag(value, string(ctx.obuf), s.pos()))
+			ctx.addToken(token.Tag(value, string(ctx.obuf), pos))
 			s.progressColumn(ctx, len([]rune(value))-1) // progress column before new-line-char for scanning new-line-char at scanNewLine function.
 			ctx.clear()
 			return true, nil
