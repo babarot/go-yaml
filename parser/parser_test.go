@@ -2,6 +2,7 @@ package parser_test
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -1108,6 +1109,136 @@ b: 1
 			t.Fatalf("unexpected result\nexpected:\n%s\ngot:\n%s", expect, actual)
 		}
 	}
+}
+
+func TestBlankLinesAtDocumentEnd(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{"before a document header", "a: 1\n\n---\nb: 2\n"},
+		{"several before a document header", "a: 1\n\n\n---\nb: 2\n"},
+		{"after a quoted scalar", "a: 'x'\n\n---\nb: 2\n"},
+		{"after a flow sequence", "a: [1]\n\n---\nb: 2\n"},
+		{"before a document end", "a: 1\n\n...\n---\nb: 2\n"},
+		{"between a document end and a header", "a: 1\n...\n\n---\nb: 2\n"},
+		{"at the end of the file", "a: 1\nb: 2\n\n\n"},
+		{"after a quoted scalar at the end of the file", "a: \"x\"\n\n"},
+		{"after a comment at the end of the file", "# only\n\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := f.String(); got != test.src {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.src, got)
+			}
+		})
+	}
+}
+
+func TestKeepChompingBlockScalarRoundTrip(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"at the end of the file", "a: |+\n  x\n\n", "x\n\n"},
+		{"folded", "a: >+\n  x\n\n", "x\n\n"},
+		{"empty", "a: |+\n\n\n", "\n\n"},
+		{"several blank lines", "a: |+\n  x\n\n\n", "x\n\n\n"},
+		{"a line of spaces", "a: |+\n  x\n  \n", "x\n\n"},
+		{"before a document header", "a: |+\n  x\n\n---\nb: 1\n", "x\n\n"},
+		{"before a document end", "a: |+\n  x\n\n...\n", "x\n\n"},
+		{"before another key", "a: |+\n  x\n\n\nb: 1\n", "x\n\n\n"},
+		{"before a comment", "a: |+\n  x\n\n# c\nb: 1\n", "x\n\n"},
+		{"in a sequence", "a:\n  - |+\n    x\n\n  - y\n", "x\n\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := f.String()
+			if got != test.src {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.src, got)
+			}
+			var v map[string]any
+			if err := yaml.Unmarshal([]byte(got), &v); err != nil {
+				t.Fatal(err)
+			}
+			a := v["a"]
+			if s, ok := a.([]any); ok {
+				a = s[0]
+			}
+			if a != test.want {
+				t.Fatalf("unexpected value: expected %q, got %q", test.want, a)
+			}
+		})
+	}
+}
+
+func TestKeepChompingBlockScalarNextToComments(t *testing.T) {
+	// Whether the comments are written depends on the parse mode, so check
+	// the value and that writing back is idempotent, in the modes given.
+	both := []parser.Mode{parser.ParseComments, 0}
+	tests := []struct {
+		src   string
+		modes []parser.Mode
+	}{
+		{"a: |+ # c\n  x\n\nb: 1\n", both},
+		{"a: >+ # c\n  x\n\nb: 1\n", both},
+		{"p:\n  a: |+ # c\n    x\n\n  b: 1\n", both},
+		{"a: |+ # c\n  x\n\n---\nb: 1\n", both},
+		{"a: |+ # c\n  x\n\n\n...\n", both},
+		{"a: |+\n  x\n\n# c\n\nb: 1\n", both},
+		{"a: |+\n  x\n# c\n\n", both},
+		{"a: >+\n  y z\n# c\n\n\n", both},
+		{"# c\n\n---\na: 1\n", both},
+		{"a: |+ # c\n  x\n\n# d\nb: 1\n", []parser.Mode{parser.ParseComments}},
+		{"a: >+\n  x\n\n  \n# c\n\n\n...\n", []parser.Mode{0}},
+	}
+	for _, test := range tests {
+		for _, mode := range test.modes {
+			t.Run(fmt.Sprintf("%d/%q", mode, test.src), func(t *testing.T) {
+				f, err := parser.ParseBytes([]byte(test.src), mode)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out := f.String()
+				if got, want := decodeDocuments(t, out), decodeDocuments(t, test.src); got != want {
+					t.Fatalf("the value changed\noutput:\n%q\nexpected:\n%s\ngot:\n%s", out, want, got)
+				}
+				f2, err := parser.ParseBytes([]byte(out), mode)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out2 := f2.String(); out2 != out {
+					t.Fatalf("writing back is not idempotent\nfirst:\n%q\nsecond:\n%q", out, out2)
+				}
+			})
+		}
+	}
+}
+
+func decodeDocuments(t *testing.T, src string) string {
+	t.Helper()
+	dec := yaml.NewDecoder(strings.NewReader(src))
+	var docs []any
+	for {
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			if err == io.EOF {
+				break
+			}
+			t.Fatal(err)
+		}
+		docs = append(docs, v)
+	}
+	return fmt.Sprintf("%#v", docs)
 }
 
 func TestSyntaxError(t *testing.T) {

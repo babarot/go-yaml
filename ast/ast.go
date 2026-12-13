@@ -303,8 +303,14 @@ func checkLineBreak(t *token.Token) bool {
 		lineDiff := t.Position.Line - prev.Position.Line - 1
 		if lineDiff > 0 {
 			if prev.Type == token.StringType {
-				// Remove any line breaks included in multiline string
-				adjustment += strings.Count(strings.TrimRight(strings.TrimSpace(prev.Origin), lbc), lbc)
+				if isKeepBlockContent(prev) {
+					// A block scalar with keep chomping writes the line breaks at
+					// its end, blank lines included, as part of its value.
+					adjustment += strings.Count(strings.TrimRight(prev.Origin, " \t"), lbc) - 1
+				} else {
+					// Remove any line breaks included in multiline string
+					adjustment += strings.Count(strings.TrimRight(strings.TrimSpace(prev.Origin), lbc), lbc)
+				}
 			}
 			// Due to the way that comment parsing works its assumed that when a null value does not have new line in origin
 			// it was squashed therefore difference is ignored.
@@ -521,6 +527,10 @@ func Tag(tk *token.Token) *TagNode {
 type File struct {
 	Name string
 	Docs []*DocumentNode
+	// TrailingNewlines is the number of line breaks the parsed source ended
+	// with. String ends its output with at least that many, so that the blank
+	// lines at the end of a file are kept. Zero means no such record.
+	TrailingNewlines int
 }
 
 // Read implements (io.Reader).Read
@@ -539,13 +549,65 @@ func (f *File) Read(p []byte) (int, error) {
 func (f *File) String() string {
 	docs := []string{}
 	for _, doc := range f.Docs {
-		docs = append(docs, doc.String())
+		docs = append(docs, strings.Repeat("\n", blankLinesBefore(doc.Start))+doc.String())
 	}
-	if len(docs) > 0 {
-		return strings.Join(docs, "\n") + "\n"
-	} else {
+	if len(docs) == 0 {
 		return ""
 	}
+	s := strings.Join(docs, "\n") + "\n"
+	// The source may end with blank lines that no token records. A block
+	// scalar with keep chomping writes its own trailing line breaks, so only
+	// add the ones still missing.
+	if n := f.TrailingNewlines - trailingNewlines(s); n > 0 {
+		s += strings.Repeat("\n", n)
+	}
+	return s
+}
+
+// blankLinesBefore returns how many blank lines precede tk, a document header
+// or end marker, in the source. The lexer splits the line breaks before it
+// between the end of the previous token's origin and the start of its own.
+func blankLinesBefore(tk *token.Token) int {
+	if tk == nil || tk.Prev == nil {
+		return 0
+	}
+	if tk.Prev.Type == token.CommentType {
+		// Whether the comment is written depends on how the file was parsed
+		// (parser.ParseComments), which a token does not record. If it is not,
+		// blank lines after it would follow whatever precedes it, such as a
+		// block scalar with keep chomping, whose value they would change.
+		return 0
+	}
+	n := len(tk.Origin) - len(strings.TrimLeft(tk.Origin, "\n"))
+	if isKeepBlockContent(tk.Prev) {
+		// The line breaks at the end of the block are part of its value,
+		// and the block writes them itself.
+		return n
+	}
+	return max(n+trailingNewlines(tk.Prev.Origin)-1, 0)
+}
+
+func trailingNewlines(s string) int {
+	return len(s) - len(strings.TrimRight(s, "\n"))
+}
+
+// isKeepBlockContent reports whether tk is the content of a block scalar with
+// keep chomping ("|+" or ">+") that writes the line breaks at its end itself.
+//
+// It does not when a comment follows the block. Whether the comment is
+// written depends on how the file was parsed (parser.ParseComments), which
+// a token does not record, and so does where the blank lines around it go.
+// Such a block is written as one without keep chomping, with the blank lines
+// that follow it counted as blank lines.
+func isKeepBlockContent(tk *token.Token) bool {
+	if tk == nil || tk.Next != nil && tk.Next.Type == token.CommentType {
+		return false
+	}
+	h := tk.Prev
+	for h != nil && h.Type == token.CommentType { // a comment on the header line
+		h = h.Prev
+	}
+	return h != nil && (h.Type == token.LiteralType || h.Type == token.FoldedType) && strings.Contains(h.Value, "+")
 }
 
 // DocumentNode type of Document
@@ -586,7 +648,7 @@ func (d *DocumentNode) String() string {
 		doc = append(doc, d.Body.String())
 	}
 	if d.End != nil {
-		doc = append(doc, d.End.Value)
+		doc = append(doc, strings.Repeat("\n", blankLinesBefore(d.End))+d.End.Value)
 	}
 	return strings.Join(doc, "\n")
 }
@@ -917,6 +979,12 @@ func (n *LiteralNode) GetValue() interface{} {
 func (n *LiteralNode) String() string {
 	origin := n.Value.GetToken().Origin
 	lit := strings.TrimRight(strings.TrimRight(origin, " "), "\n")
+	if isKeepBlockContent(n.Value.GetToken()) {
+		// With keep chomping the line breaks at the end are part of the value.
+		// Leave out only the last one, which whatever follows the block writes,
+		// and the indentation of the next line that may follow it.
+		lit = strings.TrimSuffix(strings.TrimRight(origin, " \t"), "\n")
+	}
 	if n.Comment != nil {
 		return fmt.Sprintf("%s %s\n%s", n.Start.Value, n.Comment.String(), lit)
 	}

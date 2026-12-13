@@ -24,6 +24,11 @@ func ParseBytes(bytes []byte, mode Mode, opts ...Option) (*ast.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Without comments, the line breaks after a comment at the end of the
+	// source do not follow anything written.
+	if n := len(tokens); mode&ParseComments != 0 || n == 0 || tokens[n-1].Type != token.CommentType {
+		f.TrailingNewlines = len(bytes) - len(strings.TrimRight(string(bytes), "\n"))
+	}
 	return f, nil
 }
 
