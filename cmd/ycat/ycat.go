@@ -8,9 +8,9 @@ import (
 	"github.com/fatih/color"
 	"github.com/mattn/go-colorable"
 
-	"github.com/goccy/go-yaml"
-	"github.com/goccy/go-yaml/lexer"
-	"github.com/goccy/go-yaml/printer"
+	"github.com/babarot/go-yaml/v2"
+	"github.com/babarot/go-yaml/v2/lexer"
+	"github.com/babarot/go-yaml/v2/printer"
 )
 
 const escape = "\x1b"

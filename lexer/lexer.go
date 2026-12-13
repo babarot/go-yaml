@@ -3,8 +3,8 @@ package lexer
 import (
 	"io"
 
-	"github.com/goccy/go-yaml/scanner"
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/scanner"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 // Tokenize split to token instances from string

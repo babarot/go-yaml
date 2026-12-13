@@ -5,7 +5,7 @@ import (
 	"io"
 	"reflect"
 
-	"github.com/goccy/go-yaml/ast"
+	"github.com/babarot/go-yaml/v2/ast"
 )
 
 // DecodeOption functional option type for Decoder

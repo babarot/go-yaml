@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 // Context context at scanning

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goccy/go-yaml"
-	"github.com/goccy/go-yaml/parser"
+	"github.com/babarot/go-yaml/v2"
+	"github.com/babarot/go-yaml/v2/parser"
 )
 
 func builder() *yaml.PathBuilder { return &yaml.PathBuilder{} }

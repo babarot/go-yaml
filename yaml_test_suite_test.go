@@ -9,8 +9,8 @@ import (
 	"runtime/debug"
 	"testing"
 
-	"github.com/goccy/go-yaml"
-	"github.com/goccy/go-yaml/testdata/yaml-test-suite"
+	"github.com/babarot/go-yaml/v2"
+	"github.com/babarot/go-yaml/v2/testdata/yaml-test-suite"
 )
 
 var failureTestNames = []string{
