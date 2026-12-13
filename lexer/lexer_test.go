@@ -2902,6 +2902,23 @@ func TestSingleLineToken_ValueLineColumnPosition(t *testing.T) {
 				9: "mit",
 			},
 		},
+		{
+			name: "tab after a mapping value indicator",
+			src:  "a:\tmit\n",
+			expect: map[int]string{
+				1: "a",
+				2: ":",
+				4: "mit",
+			},
+		},
+		{
+			name: "tab after a sequence entry indicator",
+			src:  "-\tmit\n",
+			expect: map[int]string{
+				1: "-",
+				3: "mit",
+			},
+		},
 	}
 
 	for _, tc := range tests {

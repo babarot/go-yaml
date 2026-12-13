@@ -1484,7 +1484,13 @@ func (s *Scanner) scan(ctx *Context) error {
 			if s.lastDelimColumn < s.column {
 				s.indentNum++
 				ctx.addOriginBuf(c)
-				s.progressOnly(ctx, 1)
+				if ctx.existsBuffer() {
+					s.progressOnly(ctx, 1)
+				} else {
+					// A tab between a delimiter and a value takes a column,
+					// like a space does.
+					s.progressColumn(ctx, 1)
+				}
 				continue
 			}
 			if err := s.scanTab(ctx, c); err != nil {
