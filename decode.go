@@ -997,13 +997,19 @@ func (d *Decoder) decodeValue(ctx context.Context, dst reflect.Value, src ast.No
 				return nil
 			}
 		case float64:
-			if vv <= math.MaxInt64 && !dst.OverflowInt(int64(vv)) {
+			if vv != math.Trunc(vv) {
+				return errors.ErrTypeMismatch(valueType, reflect.TypeOf(v), src.GetToken())
+			}
+			if -(1<<63) <= vv && vv < 1<<63 && !dst.OverflowInt(int64(vv)) {
 				dst.SetInt(int64(vv))
 				return nil
 			}
 		case string: // handle scientific notation
 			if i, err := strconv.ParseFloat(vv, 64); err == nil {
-				if 0 <= i && i <= math.MaxUint64 && !dst.OverflowInt(int64(i)) {
+				if i != math.Trunc(i) {
+					return errors.ErrTypeMismatch(valueType, reflect.TypeOf(v), src.GetToken())
+				}
+				if 0 <= i && i < 1<<63 && !dst.OverflowInt(int64(i)) {
 					dst.SetInt(int64(i))
 					return nil
 				}
@@ -1014,7 +1020,7 @@ func (d *Decoder) decodeValue(ctx context.Context, dst reflect.Value, src ast.No
 			return errors.ErrTypeMismatch(valueType, reflect.TypeOf(v), src.GetToken())
 		}
 		return errors.ErrOverflow(valueType, fmt.Sprint(v), src.GetToken())
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
 		v, err := d.nodeToValue(ctx, src)
 		if err != nil {
 			return err
@@ -1031,13 +1037,19 @@ func (d *Decoder) decodeValue(ctx context.Context, dst reflect.Value, src ast.No
 				return nil
 			}
 		case float64:
-			if 0 <= vv && vv <= math.MaxUint64 && !dst.OverflowUint(uint64(vv)) {
+			if vv != math.Trunc(vv) {
+				return errors.ErrTypeMismatch(valueType, reflect.TypeOf(v), src.GetToken())
+			}
+			if 0 <= vv && vv < 1<<64 && !dst.OverflowUint(uint64(vv)) {
 				dst.SetUint(uint64(vv))
 				return nil
 			}
 		case string: // handle scientific notation
 			if i, err := strconv.ParseFloat(vv, 64); err == nil {
-				if 0 <= i && i <= math.MaxUint64 && !dst.OverflowUint(uint64(i)) {
+				if i != math.Trunc(i) {
+					return errors.ErrTypeMismatch(valueType, reflect.TypeOf(v), src.GetToken())
+				}
+				if 0 <= i && i < 1<<64 && !dst.OverflowUint(uint64(i)) {
 					dst.SetUint(uint64(i))
 					return nil
 				}

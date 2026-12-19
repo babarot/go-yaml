@@ -1398,16 +1398,8 @@ func TestDecoder_ScientificNotation(t *testing.T) {
 			map[string]uint{"v": 1000},
 		},
 		{
-			"v: 1e-3",
-			map[string]uint{"v": 0},
-		},
-		{
 			"v: 1e3",
 			map[string]int{"v": 1000},
-		},
-		{
-			"v: 1e-3",
-			map[string]int{"v": 0},
 		},
 		{
 			"v: 1e3",
@@ -1450,6 +1442,71 @@ func TestDecoder_ScientificNotation(t *testing.T) {
 			expect := fmt.Sprintf("%+v", test.value)
 			if actual != expect {
 				t.Fatalf("failed to test [%s], actual=[%s], expect=[%s]", test.source, actual, expect)
+			}
+		})
+	}
+}
+
+func TestDecoder_FractionIntoInteger(t *testing.T) {
+	accepted := []struct {
+		source string
+		value  interface{}
+	}{
+		{"v: 3.0", map[string]int{"v": 3}},
+		{"v: -3.0", map[string]int64{"v": -3}},
+		{"v: 1e2", map[string]int{"v": 100}},
+		{"v: 1.5e1", map[string]uint{"v": 15}},
+		{"v: 2.0", map[string]uintptr{"v": 2}},
+		{"v: \"3.0\"", map[string]int{"v": 3}},
+		{"v: \"1e2\"", map[string]uint8{"v": 100}},
+		{"v: -9223372036854775808.0", map[string]int64{"v": math.MinInt64}},
+	}
+	for _, test := range accepted {
+		t.Run(test.source, func(t *testing.T) {
+			value := reflect.New(reflect.TypeOf(test.value))
+			if err := yaml.Unmarshal([]byte(test.source), value.Interface()); err != nil {
+				t.Fatalf("%s: %+v", test.source, err)
+			}
+			if !reflect.DeepEqual(value.Elem().Interface(), test.value) {
+				t.Fatalf("got %+v, want %+v", value.Elem().Interface(), test.value)
+			}
+		})
+	}
+
+	type T struct {
+		N *int
+	}
+	rejected := []struct {
+		source string
+		value  interface{}
+		errMsg string
+	}{
+		{"v: 1.9", map[string]int{}, "cannot unmarshal float64 into Go value of type int"},
+		{"v: -2.5", map[string]int64{}, "cannot unmarshal float64 into Go value of type int64"},
+		{"v: 1e-3", map[string]int{}, "cannot unmarshal float64 into Go value of type int"},
+		{"v: 2.5", map[string]uint{}, "cannot unmarshal float64 into Go value of type uint"},
+		{"v: 1e-3", map[string]uint64{}, "cannot unmarshal float64 into Go value of type uint64"},
+		{"v: 1.9", map[string]uintptr{}, "cannot unmarshal float64 into Go value of type uintptr"},
+		{"v: \"1.9\"", map[string]int{}, "cannot unmarshal string into Go value of type int"},
+		{"v: \"2.5\"", map[string]uint{}, "cannot unmarshal string into Go value of type uint"},
+		{"v: .nan", map[string]int{}, "cannot unmarshal float64 into Go value of type int"},
+		{"n: 1.9", &T{}, "cannot unmarshal float64 into Go struct field T.N of type int"},
+		{"v: -.inf", map[string]int64{}, "cannot unmarshal -Inf into Go value of type int64 ( overflow )"},
+		{"v: 9223372036854775808.0", map[string]int64{}, "cannot unmarshal 9.223372036854776e+18 into Go value of type int64 ( overflow )"},
+		{"v: 18446744073709551616.0", map[string]uint64{}, "cannot unmarshal 1.8446744073709552e+19 into Go value of type uint64 ( overflow )"},
+	}
+	for _, test := range rejected {
+		t.Run(test.source, func(t *testing.T) {
+			dst := test.value
+			if _, ok := dst.(*T); !ok {
+				dst = reflect.New(reflect.TypeOf(test.value)).Interface()
+			}
+			err := yaml.Unmarshal([]byte(test.source), dst)
+			if err == nil {
+				t.Fatalf("expected an error, got %+v", reflect.ValueOf(dst).Elem().Interface())
+			}
+			if !strings.Contains(err.Error(), test.errMsg) {
+				t.Fatalf("unexpected error: %v", err)
 			}
 		})
 	}
