@@ -4508,3 +4508,36 @@ rolearn: arn:aws:iam::074763617300:role/IAM_ROLE
 		}
 	})
 }
+
+func TestDecoder_TabInPlainScalar(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		src  string
+		want any
+	}{
+		{"mapping value", "a: b\tc\n", map[string]any{"a": "b\tc"}},
+		{"several in a row, with spaces", "a: b \t\t c\n", map[string]any{"a": "b \t\t c"}},
+		{"mapping key", "a\tb: c\n", map[string]any{"a\tb": "c"}},
+		{"sequence entry", "- a\tb\n", []any{"a\tb"}},
+		{"flow collections", "[a\tb, {c\td: e\tf}]\n", []any{"a\tb", map[string]any{"c\td": "e\tf"}}},
+		{"document", "a\tb\n", "a\tb"},
+		{"value that is a number without the tab", "a: 1\t2\n", map[string]any{"a": "1\t2"}},
+		// White space at either end of a line is not part of the scalar.
+		{"before a line break", "a: b\t\nc: d \t\n", map[string]any{"a": "b", "c": "d"}},
+		{"before a comment", "a: b\t# c\n", map[string]any{"a": "b"}},
+		{"before a mapping value indicator", "a\t: b\n", map[string]any{"a": "b"}},
+		{"before a flow indicator", "[a\t,\tb\t]\n", []any{"a", "b"}},
+		{"around a folded line break", "a: b\t\n  \tc\td\n", map[string]any{"a": "b c\td"}},
+		{"around a blank line", "a: b\t\n\n  \tc\n", map[string]any{"a": "b\nc"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var got any
+			if err := yaml.Unmarshal([]byte(test.src), &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("expected %#v, got %#v", test.want, got)
+			}
+		})
+	}
+}

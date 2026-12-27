@@ -1474,6 +1474,15 @@ func (s *Scanner) scan(ctx *Context) error {
 				return err
 			}
 		case '\t':
+			if ctx.existsBuffer() && !s.isFirstCharAtLine {
+				// A tab inside a plain scalar is part of it, like a space is.
+				// The one before a line break or a comment is dropped with
+				// the white space at the end of the scalar.
+				ctx.addBuf(c)
+				ctx.addOriginBuf(c)
+				s.progressColumn(ctx, 1)
+				continue
+			}
 			if ctx.existsBuffer() && s.lastDelimColumn == 0 {
 				// tab indent for plain text (yaml-test-suite's spec-example-7-12-plain-lines).
 				s.indentNum++

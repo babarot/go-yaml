@@ -2191,3 +2191,20 @@ func (v *Visitor) Visit(node ast.Node) ast.Visitor {
 	tk.Next = nil
 	return v
 }
+
+func TestTabInPlainScalarRoundTrip(t *testing.T) {
+	for _, src := range []string{
+		"a: b\tc\n",
+		"a\tb: c # d\n",
+		"- a \t b\n- [c\td]\n",
+		"a:\n  b: c\td\t# e\n  f:\n    g: h\n",
+	} {
+		f, err := parser.ParseBytes([]byte(src), parser.ParseComments)
+		if err != nil {
+			t.Fatalf("%q: %v", src, err)
+		}
+		if got := f.String(); got != src {
+			t.Errorf("unexpected output\nexpected:\n%q\ngot:\n%q", src, got)
+		}
+	}
+}

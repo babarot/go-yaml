@@ -2919,6 +2919,27 @@ func TestSingleLineToken_ValueLineColumnPosition(t *testing.T) {
 				3: "mit",
 			},
 		},
+		{
+			name: "tabs inside a mapping key and a mapping value",
+			src:  "a\tb: c\t\td\t# e",
+			expect: map[int]string{
+				1:  "a\tb",
+				4:  ":",
+				6:  "c\t\td",
+				11: " e",
+			},
+		},
+		{
+			name: "tab inside a flow sequence entry",
+			src:  "[a\tb, c]",
+			expect: map[int]string{
+				1: "[",
+				2: "a\tb",
+				5: ",",
+				7: "c",
+				8: "]",
+			},
+		},
 	}
 
 	for _, tc := range tests {
