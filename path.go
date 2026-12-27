@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goccy/go-yaml/ast"
-	"github.com/goccy/go-yaml/parser"
-	"github.com/goccy/go-yaml/printer"
+	"github.com/babarot/go-yaml/v2/ast"
+	"github.com/babarot/go-yaml/v2/parser"
+	"github.com/babarot/go-yaml/v2/printer"
 )
 
 // PathString create Path from string

@@ -4,8 +4,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/goccy/go-yaml/lexer"
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/lexer"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 func TestTokenize(t *testing.T) {

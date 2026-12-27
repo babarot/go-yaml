@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goccy/go-yaml/ast"
-	"github.com/goccy/go-yaml/internal/errors"
-	"github.com/goccy/go-yaml/internal/format"
-	"github.com/goccy/go-yaml/parser"
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/ast"
+	"github.com/babarot/go-yaml/v2/internal/errors"
+	"github.com/babarot/go-yaml/v2/internal/format"
+	"github.com/babarot/go-yaml/v2/parser"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 // Decoder reads and decodes YAML values from an input stream.

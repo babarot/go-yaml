@@ -1,6 +1,6 @@
 package scanner
 
-import "github.com/goccy/go-yaml/token"
+import "github.com/babarot/go-yaml/v2/token"
 
 type InvalidTokenError struct {
 	Token *token.Token

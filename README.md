@@ -1,5 +1,53 @@
 # YAML support for the Go language
 
+> [!NOTE]
+> This is a fork of [goccy/go-yaml](https://github.com/goccy/go-yaml), published as the module `github.com/babarot/go-yaml/v2`. See [About this fork](#about-this-fork). The rest of this README is goccy/go-yaml's and uses its import paths.
+
+## About this fork
+
+```sh
+go get github.com/babarot/go-yaml/v2
+```
+
+The API is goccy/go-yaml's. Import paths start with `github.com/babarot/go-yaml/v2` instead of `github.com/goccy/go-yaml`.
+
+The fork carries fixes that follow the YAML specification or what goccy/go-yaml itself promises: what is encoded decodes to the same value, a plain scalar decoded into a string keeps its text, a token's position points at the token, and a parsed file written back with `String` keeps its value and its text. It adds no features. Each fix is one commit on the `patched` branch, on top of goccy/go-yaml's `master`, written so that it can be sent upstream: `git log master..patched` lists them. Each release names the goccy/go-yaml commit it is based on.
+
+### Differences from goccy/go-yaml
+
+- An integer with leading zeros is decimal, as in YAML 1.2: `010` is 10, not 8. Octal is written `0o10`.
+- A number with an exponent but no fraction, such as `1e3`, is a float.
+- A plain scalar decoded into a string keeps its text: `1.10` gives `"1.10"`, `True` gives `"True"`, `0x1F` gives `"0x1F"`. Before, it was resolved first and gave `"1.1"`, `"true"` and `"31"`.
+- A number with a fraction decoded into an integer type is an error. Before, it was truncated: `1.9` gave 1. A number without one, such as `3.0` or `1e2`, still decodes.
+- Strings equal to `.inf` or `.nan` (in any of their spellings) are quoted when encoded.
+- `String` keeps blank lines before `---`, `...` and the end of the file, after a key with no value, and the line breaks at the end of a `|+` or `>+` block. It keeps the white space before a line comment.
+- `String` keeps the line breaks in the value of a single quoted scalar.
+- A tab inside a plain scalar is part of it: `a<TAB>b` is read as written. Before, the tab was dropped.
+- An empty document (`---` followed by another `---`) no longer hides the documents after it.
+- Strings that a plain or block scalar cannot hold are quoted when encoded: those with a `\r`, those with a line break that have no other text or whose text starts with a space or a tab, those that start with `? `, those with a tab at either end or after a `:` or a leading `-`, and, in flow style, those with a line break, `[` or `{`. With `UseSingleQuote`, a string with a character that needs an escape is double quoted.
+- A node put elsewhere in a file with `Path.MergeFrom*` or `Path.ReplaceWith*` is indented for its new place, block scalars included. Before, the result could be invalid, have the node at another level, or panic.
+- Token positions are right after white space at the end of a value, after a tab before or inside a value, and after a tag.
+
+### Known limitations
+
+Writing a parsed file back with `String` still changes these:
+
+- `~` is written as `null`.
+- Two or more blank lines in a row become one.
+- A blank line between a comment and a following `---` or `...` is dropped. So are the blank lines after the first between a `|+` or `>+` block and a comment that follows it.
+- A `|+` or `>+` block at the end of a file without a final line break gains one.
+- A comment right after a sequence entry indicator (`-   # c`), or after a quoted scalar that spans lines, moves to a line of its own.
+- A plain or quoted scalar that spans lines is laid out anew.
+
+Encoding still changes this:
+
+- A string with several lines whose last line ends with spaces can lose them: `"a  \n"` may be read back as `"a\n"`.
+
+Editing with `Path` still does this:
+
+- A block mapping, block sequence or block scalar that `Path.MergeFrom*` or `Path.ReplaceWith*` makes a value or an entry inside a flow collection is written in block style there. The result can be invalid, or be read as a string without an error: with `c` in `a: {b: c}` replaced by the mapping `k: v`, `b` is read as the string `"k: v"`.
+
+
 [![PkgGoDev](https://pkg.go.dev/badge/github.com/goccy/go-yaml)](https://pkg.go.dev/github.com/goccy/go-yaml)
 ![Go](https://github.com/goccy/go-yaml/workflows/Go/badge.svg)
 [![codecov](https://codecov.io/gh/goccy/go-yaml/branch/master/graph/badge.svg)](https://codecov.io/gh/goccy/go-yaml)

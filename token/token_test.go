@@ -3,7 +3,7 @@ package token_test
 import (
 	"testing"
 
-	"github.com/goccy/go-yaml/token"
+	"github.com/babarot/go-yaml/v2/token"
 )
 
 func TestToken(t *testing.T) {
