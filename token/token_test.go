@@ -153,6 +153,15 @@ func TestIsNeedQuoted(t *testing.T) {
 		".nan",
 		".NaN",
 		".NAN",
+		// indicators, with a space or a tab after them.
+		"?",
+		"? a",
+		"?\ta",
+		"-\ta",
+		"a:\tb",
+		// a tab at either end is not part of a plain scalar.
+		"\ta",
+		"a\t",
 	}
 	for i, test := range needQuotedTests {
 		if !token.IsNeedQuoted(test) {
@@ -168,6 +177,14 @@ func TestIsNeedQuoted(t *testing.T) {
 		"+.inf",
 		"+.INF",
 		"Infinity",
+		"?a",
+		"a ? b",
+		"-a",
+		"a\tb",
+		"a -\tb",
+		// written as a block scalar, which holds them.
+		"? a\nb",
+		"a:\n\tb\n",
 	}
 	for i, test := range notNeedQuotedTests {
 		if token.IsNeedQuoted(test) {

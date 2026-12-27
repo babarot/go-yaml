@@ -2368,3 +2368,26 @@ func TestEncoder_FlowIndicatorsRoundTrip(t *testing.T) {
 		checkEncodedString(t, value, "a: "+value+"\n")
 	}
 }
+
+func TestEncoder_IndicatorsRoundTrip(t *testing.T) {
+	for _, test := range []struct {
+		value string
+		want  string
+	}{
+		{"? x", `a: "? x"` + "\n"},
+		{"?", `a: "?"` + "\n"},
+		{"?\tx", `a: "?\tx"` + "\n"},
+		{"-\tx", `a: "-\tx"` + "\n"},
+		{"x:\ty", `a: "x:\ty"` + "\n"},
+		{"\tx", `a: "\tx"` + "\n"},
+		{"x\t", `a: "x\t"` + "\n"},
+		{"?x", "a: ?x\n"},
+		{"x\ty", "a: x\ty\n"},
+		{"? x\ny", "a: |-\n  ? x\n  y\n"},
+		{"x:\n\ty\n", "a: |\n  x:\n  \ty\n"},
+	} {
+		checkEncodedString(t, test.value, test.want)
+	}
+	checkEncodedString(t, "? x", "a: '? x'\n", yaml.UseSingleQuote(true))
+	checkEncodedString(t, "-\tx", `a: "-\tx"`+"\n", yaml.UseSingleQuote(true))
+}

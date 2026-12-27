@@ -747,7 +747,21 @@ func IsNeedQuoted(value string) bool {
 			}
 		}
 	}
-	return false
+	return isIndicatorInPlain(value)
+}
+
+// isIndicatorInPlain reports whether value, written as a plain scalar on one
+// line, would start with the '?' indicator, or would have a tab where the tab
+// separates tokens or is dropped: at either end, or after a ':' or a leading '-'.
+// A value with a line break is not written as a plain scalar.
+// https://yaml.org/spec/1.2.2/#733-plain-style
+func isIndicatorInPlain(value string) bool {
+	if strings.ContainsAny(value, "\r\n") {
+		return false
+	}
+	return value == "?" || strings.HasPrefix(value, "? ") || strings.HasPrefix(value, "?\t") ||
+		strings.HasPrefix(value, "-\t") || strings.Contains(value, ":\t") ||
+		strings.HasPrefix(value, "\t") || strings.HasSuffix(value, "\t")
 }
 
 // LiteralBlockHeader detect literal block scalar header
