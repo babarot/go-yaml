@@ -240,12 +240,12 @@ func TestEncoder(t *testing.T) {
 			nil,
 		},
 		{
-			"hello: |\r  hello\r  world\n",
+			"hello: \"hello\\rworld\\r\"\n",
 			map[string]string{"hello": "hello\rworld\r"},
 			nil,
 		},
 		{
-			"hello: |\r\n  hello\r\n  world\n",
+			"hello: \"hello\\r\\nworld\\r\\n\"\n",
 			map[string]string{"hello": "hello\r\nworld\r\n"},
 			nil,
 		},
@@ -2277,5 +2277,87 @@ func TestEncoder_BlockScalarFromMarshaler(t *testing.T) {
 	}
 	if want := "a:\n  b:\n    c: |-\n      x\n        y\n"; string(got) != want {
 		t.Fatalf("expected %q, got %q", want, got)
+	}
+}
+
+// checkEncodedString encodes value in a mapping, a nested sequence and a
+// nested mapping, and checks the text of the first one and that all of them
+// decode to the same value.
+func checkEncodedString(t *testing.T, value, want string, opts ...yaml.EncodeOption) {
+	t.Helper()
+	for i, v := range []any{
+		map[string]any{"a": value},
+		map[string]any{"a": []any{value, "z"}},
+		map[string]any{"a": map[string]any{"b": value, "c": "z"}},
+	} {
+		out, err := yaml.MarshalWithOptions(v, opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 && string(out) != want {
+			t.Errorf("%q: expected %q, got %q", value, want, out)
+		}
+		var got any
+		if err := yaml.Unmarshal(out, &got); err != nil {
+			t.Errorf("%q: %q is invalid: %v", value, out, err)
+		} else if !reflect.DeepEqual(got, v) {
+			t.Errorf("%q: %q is read as %#v", value, out, got)
+		}
+	}
+}
+
+func TestEncoder_LineBreaksRoundTrip(t *testing.T) {
+	literal := yaml.UseLiteralStyleIfMultiline(true)
+	single := yaml.UseSingleQuote(true)
+	flow := yaml.Flow(true)
+	for _, test := range []struct {
+		value string
+		want  string
+		opts  []yaml.EncodeOption
+	}{
+		{"x\ny", "a: |-\n  x\n  y\n", nil},
+		{"x\ny", "a: |-\n  x\n  y\n", []yaml.EncodeOption{single}},
+		{"x\r\ny", `a: "x\r\ny"` + "\n", nil},
+		{"x\ry\r", `a: "x\ry\r"` + "\n", nil},
+		{"x\ny\r\nz", `a: "x\ny\r\nz"` + "\n", nil},
+		{"x\r\ny", `a: "x\r\ny"` + "\n", []yaml.EncodeOption{literal}},
+		{"x\r\ny", `a: "x\r\ny"` + "\n", []yaml.EncodeOption{single}},
+		{"x\ny", `{a: "x\ny"}` + "\n", []yaml.EncodeOption{flow}},
+		{"x\n", `{a: "x\n"}` + "\n", []yaml.EncodeOption{flow}},
+		{"x\ny", `{a: "x\ny"}` + "\n", []yaml.EncodeOption{flow, literal}},
+		{"x\ny", `{a: "x\ny"}` + "\n", []yaml.EncodeOption{flow, single}},
+		{"x: \t", `a: "x: \t"` + "\n", []yaml.EncodeOption{single}},
+		{"it's: x", "a: 'it''s: x'\n", []yaml.EncodeOption{single}},
+		{"\n", `a: "\n"` + "\n", nil},
+		{"\n", `a: "\n"` + "\n", []yaml.EncodeOption{literal}},
+		{"\n", `a: "\n"` + "\n", []yaml.EncodeOption{single}},
+		{"\n\n", `a: "\n\n"` + "\n", nil},
+		{"\n\n", `a: "\n\n"` + "\n", []yaml.EncodeOption{literal}},
+		{"\n\n", `a: "\n\n"` + "\n", []yaml.EncodeOption{single}},
+		{"\n x\n", `a: "\n x\n"` + "\n", nil},
+		{"\n x\n", `a: "\n x\n"` + "\n", []yaml.EncodeOption{literal}},
+		{"\n x\n", `a: "\n x\n"` + "\n", []yaml.EncodeOption{single}},
+		{" x\ny", `a: " x\ny"` + "\n", nil},
+		{" x\ny", `a: " x\ny"` + "\n", []yaml.EncodeOption{literal}},
+		{" x\ny", `a: " x\ny"` + "\n", []yaml.EncodeOption{single}},
+		{"\tx\n\ty\n", `a: "\tx\n\ty\n"` + "\n", nil},
+		{"\tx\n\ty\n", `a: "\tx\n\ty\n"` + "\n", []yaml.EncodeOption{literal}},
+		{"\tx\n\ty\n", `a: "\tx\n\ty\n"` + "\n", []yaml.EncodeOption{single}},
+		{"\n\tx\n y", `a: "\n\tx\n y"` + "\n", nil},
+		{"\n\tx\n y", `a: "\n\tx\n y"` + "\n", []yaml.EncodeOption{literal}},
+		{"\n\tx\n y", `a: "\n\tx\n y"` + "\n", []yaml.EncodeOption{single}},
+		{"\nx\n\ty\n", "a: |\n  \n  x\n  \ty\n", nil},
+	} {
+		checkEncodedString(t, test.value, test.want, test.opts...)
+	}
+
+	out, err := yaml.Marshal(struct {
+		A []string `yaml:"a,flow"`
+	}{[]string{"x\ny"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `a: ["x\ny"]` + "\n"; string(out) != want {
+		t.Errorf("expected %q, got %q", want, out)
 	}
 }

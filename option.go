@@ -150,6 +150,7 @@ func IndentSequence(indent bool) EncodeOption {
 }
 
 // UseSingleQuote determines if single or double quotes should be preferred for strings.
+// A string with a character that needs an escape sequence, such as a line break, is double quoted.
 func UseSingleQuote(sq bool) EncodeOption {
 	return func(e *Encoder) error {
 		e.singleQuote = sq
@@ -178,7 +179,9 @@ func WithSmartAnchor() EncodeOption {
 }
 
 // UseLiteralStyleIfMultiline causes encoding multiline strings with a literal syntax,
-// no matter what characters they include
+// no matter what characters they include, except where that syntax cannot hold the string:
+// one with a carriage return, one without any text, one whose text starts with white space,
+// or any in flow style.
 func UseLiteralStyleIfMultiline(useLiteralStyleIfMultiline bool) EncodeOption {
 	return func(e *Encoder) error {
 		e.useLiteralStyleIfMultiline = useLiteralStyleIfMultiline

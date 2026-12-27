@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/internal/errors"
@@ -564,7 +565,18 @@ func (e *Encoder) isNeedQuoted(v string) bool {
 	if e.isJSONStyle {
 		return true
 	}
-	if e.useLiteralStyleIfMultiline && strings.ContainsAny(v, "\n\r") {
+	if strings.Contains(v, "\r") {
+		// A line break in a block scalar is read as "\n", whichever it is.
+		return true
+	}
+	if e.isFlowStyle && strings.Contains(v, "\n") {
+		// A block scalar cannot be written inside a flow collection.
+		return true
+	}
+	if strings.Contains(v, "\n") && !isBlockScalarContent(v) {
+		return true
+	}
+	if e.useLiteralStyleIfMultiline && strings.Contains(v, "\n") {
 		return false
 	}
 	if e.isFlowStyle && strings.ContainsAny(v, `]},'"`) {
@@ -589,13 +601,34 @@ func (e *Encoder) isNeedQuoted(v string) bool {
 
 func (e *Encoder) encodeString(v string, column int) *ast.StringNode {
 	if e.isNeedQuoted(v) {
-		if e.singleQuote {
+		if e.singleQuote && isPrintable(v) {
 			v = quoteWith(v, '\'')
 		} else {
 			v = strconv.Quote(v)
 		}
 	}
 	return ast.String(token.New(v, v, e.pos(column)))
+}
+
+// isBlockScalarContent reports whether v, a string with a line break, is read
+// back from a block scalar. The first line that is not empty sets the
+// indentation, so it cannot start with a space without an indentation indicator,
+// which the encoder does not write. The scanner does not read one that starts
+// with a tab. Without such a line, the line breaks are not all kept.
+func isBlockScalarContent(v string) bool {
+	v = strings.TrimLeft(v, "\n")
+	return v != "" && v[0] != ' ' && v[0] != '\t'
+}
+
+// isPrintable reports whether v has only characters that a single quoted scalar
+// can hold as they are. It has no escape sequences for the others.
+func isPrintable(v string) bool {
+	for _, r := range v {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
 }
 
 func (e *Encoder) encodeBool(v bool) *ast.BoolNode {
