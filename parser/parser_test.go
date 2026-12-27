@@ -2239,3 +2239,45 @@ func TestEmptyDocumentBetweenDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestLineBreaksInSingleQuotedScalar(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"one", "a: 'x\n\n    y'\n", "a: 'x\n\n    y'\n"},
+		{"several", "a: 'x\n\n\n    y\n\n    z'\n", "a: 'x\n\n\n    y\n\n    z'\n"},
+		{"aligned with the text", "a: 'x\n\n  y'\n", "a: 'x\n\n    y'\n"},
+		{"folded into a space", "a: 'x\n  y'\n", "a: 'x y'\n"},
+		{"at the start", "a: '\n\n  x'\n", "a: '\n\n    x'\n"},
+		{"at the end", "a: 'x\n\n  '\n", "a: 'x\n\n    '\n"},
+		{"with a quote", "a: 'it''s\n\n  x'\n", "a: 'it''s\n\n    x'\n"},
+		{"in a sequence", "- 'x\n\n  y'\n- z\n", "- 'x\n\n   y'\n- z\n"},
+		{"in a nested mapping", "a:\n  - b: 'x\n\n     y'\n", "a:\n  - b: 'x\n\n        y'\n"},
+		{"line that looks like a document header", "'x\n\n --- y'\n", "'x\n\n --- y'\n"},
+		{"tab before a line break", "a: 'x\t\n\n  y'\n", "a: \"x\\t\\ny\"\n"},
+		{"quote in a key before a comment", "'it''s': # c\n  a: 1\n", "'it''s': # c\n  a: 1\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := f.String()
+			if got != test.want {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.want, got)
+			}
+			var before, after any
+			if err := yaml.Unmarshal([]byte(test.src), &before); err != nil {
+				t.Fatal(err)
+			}
+			if err := yaml.Unmarshal([]byte(got), &after); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, after) {
+				t.Fatalf("the value changed: expected %#v, got %#v", before, after)
+			}
+		})
+	}
+}

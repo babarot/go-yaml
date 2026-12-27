@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -896,11 +897,35 @@ func escapeSingleQuote(s string) string {
 	return sb.String()
 }
 
+// singleQuoted returns the value as a single quoted scalar.
+// https://yaml.org/spec/1.2.2/#732-single-quoted-style
+//
+// A line break in the source is read as a space, and n+1 in a row as n line
+// breaks, so one more is written. The lines after the first are aligned with
+// the first character after the quote, which is deeper than the parent node.
+func (n *StringNode) singleQuoted() string {
+	s := n.Value
+	if strings.Contains(s, "\n") {
+		if whiteSpaceAroundLineBreak.MatchString(s) {
+			// White space around a line break would be dropped.
+			return strconv.Quote(n.Value)
+		}
+		indent := strings.Repeat(" ", n.Token.Position.Column)
+		s = lineBreaks.ReplaceAllString(s, "$0\n"+indent)
+	}
+	return escapeSingleQuote(s)
+}
+
+var (
+	lineBreaks                = regexp.MustCompile(`\n+`)
+	whiteSpaceAroundLineBreak = regexp.MustCompile(`[ \t\r]\n|\n[ \t\r]`)
+)
+
 // String string value to text with quote or literal header if required
 func (n *StringNode) String() string {
 	switch n.Token.Type {
 	case token.SingleQuoteType:
-		quoted := escapeSingleQuote(n.Value)
+		quoted := n.singleQuoted()
 		if n.Comment != nil {
 			return addCommentString(quoted, n.Comment)
 		}
@@ -938,8 +963,7 @@ func (n *StringNode) String() string {
 func (n *StringNode) stringWithoutComment() string {
 	switch n.Token.Type {
 	case token.SingleQuoteType:
-		quoted := fmt.Sprintf(`'%s'`, n.Value)
-		return quoted
+		return n.singleQuoted()
 	case token.DoubleQuoteType:
 		quoted := strconv.Quote(n.Value)
 		return quoted
