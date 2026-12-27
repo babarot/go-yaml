@@ -2361,3 +2361,10 @@ func TestEncoder_LineBreaksRoundTrip(t *testing.T) {
 		t.Errorf("expected %q, got %q", want, out)
 	}
 }
+
+func TestEncoder_FlowIndicatorsRoundTrip(t *testing.T) {
+	for _, value := range []string{"x{", "x{y", "x[", "x[y", "x}", "x]", "x,y"} {
+		checkEncodedString(t, value, `{a: "`+value+`"}`+"\n", yaml.Flow(true))
+		checkEncodedString(t, value, "a: "+value+"\n")
+	}
+}

@@ -579,7 +579,7 @@ func (e *Encoder) isNeedQuoted(v string) bool {
 	if e.useLiteralStyleIfMultiline && strings.Contains(v, "\n") {
 		return false
 	}
-	if e.isFlowStyle && strings.ContainsAny(v, `]},'"`) {
+	if e.isFlowStyle && strings.ContainsAny(v, `[]{},'"`) {
 		return true
 	}
 	if e.isFlowStyle {
