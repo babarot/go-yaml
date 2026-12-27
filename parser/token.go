@@ -635,12 +635,17 @@ func createDocumentTokens(tokens []*Token) ([]*Token, error) {
 				}), nil
 			}
 			if tokens[i+1].Type() == token.DocumentHeaderType {
-				return append(ret, &Token{
+				// The document is empty, and the next one starts right after it.
+				tks, err := createDocumentTokens(tokens[i+1:])
+				if err != nil {
+					return nil, err
+				}
+				return append(append(ret, &Token{
 					Group: &TokenGroup{
 						Type:   TokenGroupDocument,
 						Tokens: []*Token{tk},
 					},
-				}), nil
+				}), tks...), nil
 			}
 			if tokens[i].Line() == tokens[i+1].Line() {
 				switch tokens[i+1].GroupType() {

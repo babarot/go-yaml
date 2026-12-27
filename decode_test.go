@@ -4541,3 +4541,22 @@ func TestDecoder_TabInPlainScalar(t *testing.T) {
 		})
 	}
 }
+
+func TestDecoder_DocumentsAfterEmptyOne(t *testing.T) {
+	dec := yaml.NewDecoder(strings.NewReader("a: 1\n---\n---\nb: 2\n---\n---\n---\nc: 3\n"))
+	var got []map[string]int
+	for {
+		var v map[string]int
+		if err := dec.Decode(&v); err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			t.Fatal(err)
+		}
+		got = append(got, v)
+	}
+	want := []map[string]int{{"a": 1}, {"b": 2}, {"c": 3}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("expected %v, got %v", want, got)
+	}
+}

@@ -2208,3 +2208,34 @@ func TestTabInPlainScalarRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyDocumentBetweenDocuments(t *testing.T) {
+	for _, test := range []struct {
+		src  string
+		docs int
+	}{
+		{"a: 1\n---\n---\nb: 2\n", 3},
+		{"---\n---\nb: 2\n", 2},
+		{"a: 1\n---\n---\n---\nb: 2\n---\nc: 3\n", 5},
+		{"a: 1\n---\n---\n", 3},
+		{"a: 1\n---\n\n---\n- b\n", 3},
+		{"a: 1\n...\n---\n---\nb: 2\n...\n", 3},
+	} {
+		f, err := parser.ParseBytes([]byte(test.src), parser.ParseComments)
+		if err != nil {
+			t.Fatalf("%q: %v", test.src, err)
+		}
+		if len(f.Docs) != test.docs {
+			t.Errorf("%q: expected %d documents, got %d", test.src, test.docs, len(f.Docs))
+		}
+		if got := f.String(); got != test.src {
+			t.Errorf("unexpected output\nexpected:\n%q\ngot:\n%q", test.src, got)
+		}
+	}
+
+	for _, src := range []string{"---\n---\na: [\n", "---\n---\n--- a: b\n"} {
+		if _, err := parser.ParseBytes([]byte(src), 0); err == nil {
+			t.Errorf("%q: expected an error for the document after an empty one", src)
+		}
+	}
+}
