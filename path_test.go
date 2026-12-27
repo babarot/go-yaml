@@ -1055,3 +1055,51 @@ func TestPath_MergeBlockScalar(t *testing.T) {
 		})
 	}
 }
+
+func TestPath_ReplaceIndentation(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		path string
+		dst  string
+		src  string
+		want string
+	}{
+		{"scalar with a mapping", "$.a.b", "a:\n  b: 1\n  c: 2\n", "long: 1\nz: 2\n", "a:\n  b:\n    long: 1\n    z: 2\n  c: 2\n"},
+		{"key longer than the column", "$.a.b", "a:\n  b: 1\n", "averylongkey: 1\n", "a:\n  b:\n    averylongkey: 1\n"},
+		{"quoted key", "$.a.b", "a:\n  b: 1\n", "'q': 1\n", "a:\n  b:\n    'q': 1\n"},
+		{"nested mapping", "$.a.b", "a:\n  b:\n    - 1\n", "long:\n  n:\n    - 1\n", "a:\n  b:\n    long:\n      n:\n        - 1\n"},
+		{"mapping keeps the column", "$.a.b", "a:\n  b:\n      c: 1\n", "long: 1\n", "a:\n  b:\n      long: 1\n"},
+		{"sequence under a long key", "$.long", "long: 1\n", "- 1\n- 2\n", "long:\n  - 1\n  - 2\n"},
+		{"sequence at the column of its key", "$.long", "long:\n- 1\nz: 1\n", "- 2\n- 3\n", "long:\n- 2\n- 3\nz: 1\n"},
+		{"sequence at the column of its key with a mapping", "$.long", "long:\n- 1\nz: 1\n", "abc: 1\n", "long:\n  abc: 1\nz: 1\n"},
+		{"sequence at the column of its key with a plain scalar of two lines", "$.long", "long:\n- 1\nz: 1\n", "x\n\ny\n", "long: |-\n  x\n  y\nz: 1\n"},
+		{"block scalar", "$.a.b", "a:\n  b: 1\n", "|-\n    x\n     y\n", "a:\n  b: |-\n    x\n     y\n"},
+		{"block scalar that starts with a space", "$.a.b", "a:\n  b: 1\n", "|1-\n  x\n y\n", "a:\n  b: |1-\n    x\n   y\n"},
+		{"anchored mapping", "$.a.b", "a:\n  b: 1\n", "&x\nlong: 1\n", "a:\n  b: &x\n    long: 1\n"},
+		{"tagged block scalar", "$.a.b", "a:\n  b: 1\n", "!!str |-\n  x\n  y\n", "a:\n  b: !!str |-\n    x\n    y\n"},
+		{"sequence entry with a mapping", "$.a[0]", "a:\n  - 1\n  - 2\n", "averylongkey: 1\nz: 2\n", "a:\n  - averylongkey: 1\n    z: 2\n  - 2\n"},
+		{"sequence entry with a block scalar", "$.a[1]", "a:\n  - 1\n  - 2\n", "|-\n  x\n  y\n", "a:\n  - 1\n  - |-\n    x\n    y\n"},
+		{"flow mapping", "$.a.b", "a:\n  b: 1\n", "{long: 1}\n", "a:\n  b: {long: 1}\n"},
+		{"flow mapping with a scalar of two lines", "$.long", "long: 1\n", "{abc: 'x\n\n  y'}\n", "long: {abc: 'x\n\n             y'}\n"},
+		{"flow sequence with a scalar of two lines", "$.long", "long:\n- 1\n", "[z, 'x\n\n  y']\n", "long: [z, 'x\n\n       y']\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path, err := yaml.PathString(test.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := parser.ParseBytes([]byte(test.dst), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := path.ReplaceWithReader(f, strings.NewReader(test.src)); err != nil {
+				t.Fatal(err)
+			}
+			got := f.String()
+			if got != test.want {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.want, got)
+			}
+			checkValueAt(t, got, path, test.src)
+		})
+	}
+}

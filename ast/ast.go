@@ -1078,6 +1078,46 @@ func shiftLines(s string, col int) string {
 	return sb.String()
 }
 
+// indentUnder sets the indentation of the content for a parent at the column
+// parent: by the number in the header if it has one, or else by two spaces.
+func (n *LiteralNode) indentUnder(parent int) {
+	indent, ok := n.contentIndent()
+	if !ok {
+		return
+	}
+	width := 2
+	if i := strings.IndexAny(n.Start.Value, "123456789"); i >= 0 {
+		width = int(n.Start.Value[i] - '0')
+	}
+	n.shift = parent - 1 + width - indent
+}
+
+// contentIndent returns the number of spaces before the content in its origin.
+// The first line may start with spaces that belong to the value.
+// It returns false if the content has only white space.
+func (n *LiteralNode) contentIndent() (int, bool) {
+	origin, ok := leadingSpaces(n.Value.GetToken().Origin)
+	if !ok {
+		return 0, false
+	}
+	value, ok := leadingSpaces(n.Value.Value)
+	if !ok {
+		return 0, false
+	}
+	return origin - value, true
+}
+
+// leadingSpaces returns the number of spaces at the start of the first line of
+// s that has anything else.
+func leadingSpaces(s string) (int, bool) {
+	for _, line := range strings.FieldsFunc(s, isLineBreak) {
+		if trimmed := strings.TrimLeft(line, " "); trimmed != "" {
+			return len(line) - len(trimmed), true
+		}
+	}
+	return 0, false
+}
+
 func (n *LiteralNode) stringWithoutComment() string {
 	return n.String()
 }
@@ -1528,8 +1568,7 @@ type MappingValueNode struct {
 
 // Replace replace value node.
 func (n *MappingValueNode) Replace(value Node) error {
-	column := n.Value.GetToken().Position.Column - value.GetToken().Position.Column
-	value.AddColumn(column)
+	placeUnder(n.Key.GetToken().Position.Column, n.Value, value)
 	n.Value = value
 	return nil
 }
@@ -1658,6 +1697,64 @@ func (n *MappingValueNode) toString() string {
 	return fmt.Sprintf("%s%s:\n%s", space, n.Key.String(), n.Value.String())
 }
 
+// placeUnder moves value, a node from elsewhere, to where old is, below a parent
+// (a mapping key or a sequence entry) at the column parent.
+func placeUnder(parent int, old, value Node) {
+	from, isBlock := blockColumn(value)
+	if !isBlock {
+		to := old.GetToken().Position.Column
+		if to <= parent {
+			to = parent + 2
+		}
+		value.AddColumn(to - value.GetToken().Position.Column)
+		if lit, ok := unwrap(value).(*LiteralNode); ok {
+			lit.indentUnder(parent)
+		}
+		return
+	}
+	to := parent + 2
+	if col, ok := blockColumn(old); ok {
+		// The entries of a sequence may be at the column of its key.
+		_, isSequence := unwrap(value).(*SequenceNode)
+		if col > parent || col == parent && isSequence {
+			to = col
+		}
+	}
+	value.AddColumn(to - from)
+}
+
+// blockColumn returns the column at which the lines of a block collection
+// start. The token of a mapping is the ':' after its first key, not the key.
+func blockColumn(node Node) (int, bool) {
+	switch n := unwrap(node).(type) {
+	case *MappingNode:
+		if !n.IsFlowStyle && len(n.Values) != 0 {
+			return n.startPos().Column, true
+		}
+	case *MappingValueNode:
+		return n.Key.GetToken().Position.Column, true
+	case *SequenceNode:
+		if !n.IsFlowStyle && len(n.Values) != 0 {
+			return n.Start.Position.Column, true
+		}
+	}
+	return 0, false
+}
+
+// unwrap returns the node that the anchor and the tag of node, if any, are for.
+func unwrap(node Node) Node {
+	for {
+		switch n := node.(type) {
+		case *AnchorNode:
+			node = n.Value
+		case *TagNode:
+			node = n.Value
+		default:
+			return node
+		}
+	}
+}
+
 // MapRange implements MapNode protocol
 func (n *MappingValueNode) MapRange() *MapNodeIter {
 	return &MapNodeIter{
@@ -1720,8 +1817,7 @@ func (n *SequenceNode) Replace(idx int, value Node) error {
 			len(n.Values), idx,
 		)
 	}
-	column := n.Values[idx].GetToken().Position.Column - value.GetToken().Position.Column
-	value.AddColumn(column)
+	placeUnder(n.Start.Position.Column, n.Values[idx], value)
 	n.Values[idx] = value
 	return nil
 }
