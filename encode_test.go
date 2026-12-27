@@ -2265,3 +2265,17 @@ func TestMarshalInfNanStringRoundTrip(t *testing.T) {
 		t.Errorf("NaN round trip: got %v (%T) want NaN", nanBack["k"], nanBack["k"])
 	}
 }
+
+type yamlText string
+
+func (s yamlText) MarshalYAML() ([]byte, error) { return []byte(s), nil }
+
+func TestEncoder_BlockScalarFromMarshaler(t *testing.T) {
+	got, err := yaml.Marshal(map[string]any{"a": map[string]any{"b": yamlText("c: |-\n  x\n    y\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "a:\n  b:\n    c: |-\n      x\n        y\n"; string(got) != want {
+		t.Fatalf("expected %q, got %q", want, got)
+	}
+}

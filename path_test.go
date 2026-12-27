@@ -974,3 +974,84 @@ store:
 	// OUTPUT:
 	// [john ken]
 }
+
+// checkValueAt reports an error unless src is valid and has the value that
+// want, a YAML text, decodes to at path.
+func checkValueAt(t *testing.T, src string, path *yaml.Path, want string) {
+	t.Helper()
+	var root, got, expected any
+	if err := yaml.Unmarshal([]byte(src), &root); err != nil {
+		t.Fatalf("%q is invalid: %v", src, err)
+	}
+	// Path.Read cuts the line breaks at the end of a block scalar.
+	node, err := path.ReadNode(strings.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.NodeToValue(node, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal([]byte(want), &expected); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("expected the value %#v, got %#v", expected, got)
+	}
+}
+
+func TestPath_MergeBlockScalar(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		path string
+		dst  string
+		src  string
+		want string
+	}{
+		{"literal", "$.a", "a:\n  b: 1\n", "c: |-\n  x\n    y\n", "a:\n  b: 1\n  c: |-\n    x\n      y\n"},
+		{"folded", "$.a", "a:\n  b: 1\n", "c: >\n  x\n  y\n", "a:\n  b: 1\n  c: >\n    x\n    y\n"},
+		{"indentation in the header", "$.a", "a:\n  b: 1\n", "c: |2-\n    x\n  y\n", "a:\n  b: 1\n  c: |2-\n      x\n    y\n"},
+		{"blank line", "$.a", "a:\n  b: 1\n", "c: |\n  x\n\n  y\n", "a:\n  b: 1\n  c: |\n    x\n\n    y\n"},
+		{"CRLF", "$.a", "a:\n  b: 1\n", "c: |-\r\n  x\r\n  y\r\n", "a:\n  b: 1\n  c: |-\n    x\r\n    y\r\n"},
+		{"CR", "$.a", "a:\n  b: 1\n", "c: |-\r  x\r  y\r", "a:\n  b: 1\n  c: |-\n    x\r    y\r\n"},
+		{"deeper", "$.a.b", "a:\n  b:\n      c: 1\n", "d: |-\n  x\n  y\n", "a:\n  b:\n      c: 1\n      d: |-\n        x\n        y\n"},
+		{"to the left", "$", "a: 1\n", "    b: |-\n        x\n         y\n", "a: 1\nb: |-\n    x\n     y\n"},
+		{"in a sequence", "$.a", "a:\n  b: 1\n", "c:\n  - |-\n    x\n    y\n  - d: |-\n      z\n", "a:\n  b: 1\n  c:\n    - |-\n      x\n      y\n    - d: |-\n        z\n"},
+		{"with an anchor and a tag", "$.a", "a:\n  b: 1\n", "c: &x !!str |-\n  x\n  y\n", "a:\n  b: 1\n  c: &x !!str |-\n    x\n    y\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path, err := yaml.PathString(test.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := parser.ParseBytes([]byte(test.dst), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := path.MergeFromReader(f, strings.NewReader(test.src)); err != nil {
+				t.Fatal(err)
+			}
+			got := f.String()
+			if got != test.want {
+				t.Fatalf("unexpected output\nexpected:\n%q\ngot:\n%q", test.want, got)
+			}
+			var root, src any
+			if err := yaml.Unmarshal([]byte(got), &root); err != nil {
+				t.Fatal(err)
+			}
+			if err := yaml.Unmarshal([]byte(test.src), &src); err != nil {
+				t.Fatal(err)
+			}
+			for key := range src.(map[string]any) {
+				value, err := yaml.Marshal(src.(map[string]any)[key])
+				if err != nil {
+					t.Fatal(err)
+				}
+				at, err := yaml.PathString(test.path + "." + key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				checkValueAt(t, got, at, string(value))
+			}
+		})
+	}
+}

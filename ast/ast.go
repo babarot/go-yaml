@@ -998,6 +998,10 @@ type LiteralNode struct {
 	*BaseNode
 	Start *token.Token
 	Value *StringNode
+	// shift is how many columns the node has moved from where its content was
+	// in the source. The origin of the content still has the indentation it
+	// was parsed with.
+	shift int
 }
 
 // Read implements (io.Reader).Read
@@ -1015,6 +1019,7 @@ func (n *LiteralNode) GetToken() *token.Token {
 
 // AddColumn add column number to child nodes recursively
 func (n *LiteralNode) AddColumn(col int) {
+	n.shift += col
 	n.Start.AddColumn(col)
 	if n.Value != nil {
 		n.Value.AddColumn(col)
@@ -1036,10 +1041,41 @@ func (n *LiteralNode) String() string {
 		// and the indentation of the next line that may follow it.
 		lit = strings.TrimSuffix(strings.TrimRight(origin, " \t"), "\n")
 	}
+	lit = shiftLines(lit, n.shift)
 	if n.Comment != nil {
 		return fmt.Sprintf("%s%s%s\n%s", n.Start.Value, commentSpace(n.Comment), n.Comment.String(), lit)
 	}
 	return fmt.Sprintf("%s\n%s", n.Start.Value, lit)
+}
+
+func isLineBreak(r rune) bool { return r == '\n' || r == '\r' }
+
+// shiftLines moves every line of s that is not empty by col columns.
+func shiftLines(s string, col int) string {
+	if col == 0 {
+		return s
+	}
+	var sb strings.Builder
+	for len(s) > 0 {
+		end := strings.IndexFunc(s, isLineBreak)
+		if end < 0 {
+			end = len(s)
+		}
+		line := s[:end]
+		if col > 0 && line != "" {
+			sb.WriteString(strings.Repeat(" ", col))
+		}
+		for i := col; i < 0 && strings.HasPrefix(line, " "); i++ {
+			line = line[1:]
+		}
+		sb.WriteString(line)
+		if end < len(s) {
+			sb.WriteByte(s[end])
+			end++
+		}
+		s = s[end:]
+	}
+	return sb.String()
 }
 
 func (n *LiteralNode) stringWithoutComment() string {
